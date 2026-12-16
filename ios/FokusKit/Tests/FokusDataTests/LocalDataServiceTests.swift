@@ -243,4 +243,21 @@ struct LocalDataServiceTests {
         #expect(reseeded.subjectsCreated > 0 && reseeded.topicsCreated > 0)
         #expect(try count(Subject.self, context) == reseeded.subjectsCreated)
     }
+
+    /// Kök kapı profili `@Query` ile bağlamda tutar: silme, bağlamdaki canlı nesneyi de silinmiş saymalı,
+    /// yoksa arayüz profili hâlâ var sanır ve karşılamaya dönmez.
+    @Test func deleteAllDeletesObjectsAlreadyLoadedInTheContext() throws {
+        let container = try FokusStore.makeInMemoryContainer()
+        let context = container.mainContext
+        let profile = try ProfileRepository(context: context)
+            .completeOnboarding(field: .say, appleUserId: nil, displayName: nil, now: t0)
+        let loaded = try context.fetch(FetchDescriptor<UserProfile>())
+        #expect(loaded.count == 1)
+
+        try LocalDataService(context: context).deleteAll()
+
+        #expect(profile.isDeleted || profile.modelContext == nil)
+        #expect(try context.fetch(FetchDescriptor<UserProfile>()).isEmpty)
+        #expect(try ProfileRepository(context: context).current() == nil)
+    }
 }

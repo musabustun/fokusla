@@ -55,17 +55,6 @@ class FokusUITestCase: XCTestCase {
         launch(onboarded: onboarded, extraArguments: extraArguments, file: file, line: line)
     }
 
-    /// Karşılamayı UI'dan geçer (`launch(onboarded: false)` sonrası): başla → SAY → devam → devam → atla.
-    func completeOnboardingViaUI() {
-        tap("onboarding.start")
-        tap("onboarding.field.SAY")
-        tap("onboarding.continue")
-        waitFor("palette.coffee")
-        tap("onboarding.continue")
-        tap("onboarding.skip")
-        waitFor("screen.today", timeout: 10)
-    }
-
     // MARK: Öğeler
 
     func element(_ identifier: String) -> XCUIElement {

@@ -47,22 +47,30 @@ public struct LocalDataService {
     /// Müfredat kataloğunu yeniden tohumlamak çağıranın işidir. Geri alınamaz; senkron açıksa silme
     /// iCloud'a da yansıyabilir.
     public func deleteAll() throws {
-        try context.delete(model: UserProfile.self)
-        try context.delete(model: Subject.self)
-        try context.delete(model: Topic.self)
-        try context.delete(model: Book.self)
-        try context.delete(model: BookProgress.self)
-        try context.delete(model: BookSection.self)
-        try context.delete(model: TestResult.self)
-        try context.delete(model: FocusSession.self)
-        try context.delete(model: FocusSegment.self)
-        try context.delete(model: StudyTask.self)
-        try context.delete(model: TaskCompletion.self)
-        try context.delete(model: Friend.self)
-        try context.delete(model: Room.self)
-        try context.delete(model: MockExam.self)
-        try context.delete(model: MockExamSection.self)
+        try deleteEach(UserProfile.self)
+        try deleteEach(Subject.self)
+        try deleteEach(Topic.self)
+        try deleteEach(Book.self)
+        try deleteEach(BookProgress.self)
+        try deleteEach(BookSection.self)
+        try deleteEach(TestResult.self)
+        try deleteEach(FocusSession.self)
+        try deleteEach(FocusSegment.self)
+        try deleteEach(StudyTask.self)
+        try deleteEach(TaskCompletion.self)
+        try deleteEach(Friend.self)
+        try deleteEach(Room.self)
+        try deleteEach(MockExam.self)
+        try deleteEach(MockExamSection.self)
         try context.save()
+    }
+
+    /// Kayıtları bağlam üzerinden tek tek siler. Toplu silme (`delete(model:)`) depoyu boşaltır ama bağlamda
+    /// yüklü nesneleri silinmiş işaretlemez; `@Query` onları göstermeye devam eder (ör. kök kapı profili).
+    private func deleteEach<Entity: PersistentModel>(_ type: Entity.Type) throws {
+        for object in try context.fetch(FetchDescriptor<Entity>()) {
+            context.delete(object)
+        }
     }
 
     /// Silinmemiş, tekilleştirilmiş kayıtlar; çıktı kararlı olsun diye `createdAt`, sonra `id` ile sıralı.

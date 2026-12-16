@@ -6,14 +6,7 @@ import XCTest
 final class SettingsFlowUITests: FokusUITestCase {
     override func setUpWithError() throws {
         try super.setUpWithError()
-        // Silme testleri karşılamayı UI'dan geçer: `-FokusUITestOnboarded` ile tohumlanan profil silinince
-        // kök kapı karşılamaya dönmüyor (neden bulunamadı, bkz. rapor); gerçek akış sınanır.
-        if name.contains("Wipe") {
-            launch(onboarded: false)
-            completeOnboardingViaUI()
-        } else {
-            launch()
-        }
+        launch()
         open(tab: "Ayarlar", screen: "settings")
     }
 

@@ -5,4 +5,5 @@ Deneme analizi geldi!
 • Net kaybı: yanlış ve boş yüzünden kaç net kaçırdığını gör.
 • "Öne çıkanlar": rekorların, yükselişin ve en zayıf testin için kısa öneriler.
 • Yayın, Türkiye ve il sıralaması ile not ekleyebilirsin.
+• "Tüm verileri sil" sonrası uygulama artık doğrudan hoş geldin ekranına dönüyor.
 • Hata düzeltmeleri ve iyileştirmeler.

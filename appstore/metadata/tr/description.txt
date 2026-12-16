@@ -10,6 +10,12 @@ ODAK
 • Odak sesleri: beyaz, pembe ve kahverengi gürültü, yağmur ve yumuşak melodi. Sesler cihazda üretilir; indirme ve internet gerekmez.
 • İstersen Spotify ile müziği tam ekran odakta denetle. Spotify tamamen isteğe bağlıdır; bağlamadan da her şey çalışır.
 
+DENEME ANALİZİ
+• Tam TYT, AYT ve YDT denemelerini kaydet: her test için doğru ve yanlışı gir; boş ve net otomatik hesaplanır.
+• Net gidişatı grafiği, son 5 deneme ortalaması, en iyi net ve istikrar.
+• Testlere göre gidişat ve net kaybı: yanlış ve boş yüzünden kaç net kaçırdığını gör.
+• "Öne çıkanlar" rekorlarını, yükselişini ve en zayıf testini kısaca gösterir.
+
 KONU VE TEST ANALİZİ
 • Ders ve konulara göre kitap, test, doğru / yanlış / boş sonuçlarını kaydet.
 • Net, YKS'deki gibi hesaplanır: net = doğru − yanlış / 4.

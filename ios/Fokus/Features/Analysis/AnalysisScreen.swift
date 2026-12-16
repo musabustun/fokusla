@@ -15,6 +15,8 @@ struct AnalysisScreen: View {
     @Query(filter: #Predicate<Topic> { $0.deletedAt == nil }) private var topics: [Topic]
     @Query(filter: #Predicate<TestResult> { $0.deletedAt == nil }) private var results: [TestResult]
     @Query(filter: #Predicate<Book> { $0.deletedAt == nil }) private var books: [Book]
+    @Query(filter: #Predicate<MockExam> { $0.deletedAt == nil }) private var mockExams: [MockExam]
+    @Query(filter: #Predicate<MockExamSection> { $0.deletedAt == nil }) private var mockSections: [MockExamSection]
     @Query(filter: #Predicate<UserProfile> { $0.deletedAt == nil }, sort: \UserProfile.createdAt)
     private var profiles: [UserProfile]
 
@@ -23,6 +25,7 @@ struct AnalysisScreen: View {
 
     @State private var sheet: AnalysisSheet?
     @State private var selectedSubjectId: UUID?
+    @State private var mode: AnalysisMode = .tests
 
     private var data: AnalysisData {
         AnalysisData.build(
@@ -30,20 +33,25 @@ struct AnalysisScreen: View {
             field: profiles.first?.field ?? .say)
     }
 
+    private var mockData: MockExamData {
+        MockExamData.build(exams: mockExams, sections: mockSections)
+    }
+
     var body: some View {
         let data = data
+        let mockData = mockData
         GeometryReader { proxy in
             // Yan yana yalnızca yeterli genişlikte (iPad yatay); dar iPad (dikey/bölünmüş) iPhone akışını kullanır.
             if horizontalSizeClass == .regular && proxy.size.width >= Self.splitMinWidth {
-                regularLayout(data)
+                regularLayout(data, mockData)
             } else {
-                compactLayout(data)
+                compactLayout(data, mockData)
             }
         }
         .background(.fkBackground)
         .environment(\.analysisActions, actions)
         .sheet(item: $sheet) { sheet in
-            AnalysisSheetContent(sheet: sheet, data: data, onSubjectSaved: { selectedSubjectId = $0.id }) {
+            AnalysisSheetContent(sheet: sheet, data: data, mockData: mockData, onSubjectSaved: { selectedSubjectId = $0.id }) {
                 self.sheet = nil
             }
         }
@@ -68,31 +76,33 @@ struct AnalysisScreen: View {
             addTopic: { subject in sheet = .topic(subjectId: subject.id, editing: nil) },
             editTopic: { topic in
                 if let subjectId = topic.subjectId { sheet = .topic(subjectId: subjectId, editing: topic) }
-            })
+            },
+            addMockExam: { sheet = .mockExam(editing: nil) },
+            editMockExam: { exam in sheet = .mockExam(editing: exam) })
     }
 
     // MARK: - iPhone
 
-    private func compactLayout(_ data: AnalysisData) -> some View {
-        AnalysisOverviewView(data: data, showsSubjectList: true)
+    private func compactLayout(_ data: AnalysisData, _ mockData: MockExamData) -> some View {
+        AnalysisOverviewView(data: data, mockData: mockData, mode: $mode, showsSubjectList: true)
             .navigationTitle("Analiz")
             .navigationDestination(for: AnalysisRoute.self) { route in
-                AnalysisRouteView(route: route, data: data, actions: actions)
+                AnalysisRouteView(route: route, data: data, mockData: mockData, actions: actions)
             }
     }
 
     // MARK: - iPad
 
-    private func regularLayout(_ data: AnalysisData) -> some View {
+    private func regularLayout(_ data: AnalysisData, _ mockData: MockExamData) -> some View {
         HStack(spacing: 0) {
             sidebar(data)
                 .frame(width: 300)
             Divider().overlay(.fkSeparator)
             NavigationStack {
-                detailPane(data)
+                detailPane(data, mockData)
                     .toolbarVisibility(.hidden, for: .navigationBar)
                     .navigationDestination(for: AnalysisRoute.self) { route in
-                        AnalysisRouteView(route: route, data: data, actions: actions)
+                        AnalysisRouteView(route: route, data: data, mockData: mockData, actions: actions)
                     }
             }
             .id(selectedSubjectId)
@@ -100,11 +110,11 @@ struct AnalysisScreen: View {
     }
 
     @ViewBuilder
-    private func detailPane(_ data: AnalysisData) -> some View {
+    private func detailPane(_ data: AnalysisData, _ mockData: MockExamData) -> some View {
         if let selectedSubjectId, let subject = data.subjectsById[selectedSubjectId] {
             SubjectDetailView(data: data, subject: subject)
         } else {
-            AnalysisOverviewView(data: data, showsSubjectList: false)
+            AnalysisOverviewView(data: data, mockData: mockData, mode: $mode, showsSubjectList: false)
         }
     }
 
@@ -140,6 +150,7 @@ struct AnalysisScreen: View {
 struct AnalysisRouteView: View {
     let route: AnalysisRoute
     let data: AnalysisData
+    let mockData: MockExamData
     /// Pushed hedefler kök içeriğin ortamını almaz; eylemler burada yeniden verilir.
     let actions: AnalysisActions
 
@@ -165,6 +176,12 @@ struct AnalysisRouteView: View {
         case .topic(let subjectId, let topicId):
             if let subject = data.subjectsById[subjectId], let topic = data.topicsById[topicId] {
                 TopicDetailView(data: data, subject: subject, topic: topic)
+            } else {
+                missing
+            }
+        case .mockExam(let examId):
+            if let exam = mockData.examsById[examId], let summary = mockData.summary(for: examId) {
+                MockExamDetailView(exam: exam, summary: summary, mockData: mockData)
             } else {
                 missing
             }

@@ -16,6 +16,7 @@ struct SchemaCloudKitRulesTests {
             names == [
                 "UserProfile", "Subject", "Topic", "Book", "BookProgress", "TestResult",
                 "FocusSession", "FocusSegment", "StudyTask", "TaskCompletion", "Friend", "Room", "BookSection",
+                "MockExam", "MockExamSection",
             ]
         )
     }

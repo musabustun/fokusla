@@ -53,6 +53,7 @@ struct AppEnvironment {
         }
         #if DEBUG
         StoreListingDemoData.seedIfRequested(container: container)
+        if isUITest { UITestLaunchSupport.apply(arguments: arguments, container: container) }
         #endif
 
         return AppEnvironment(

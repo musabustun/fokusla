@@ -30,7 +30,9 @@ public struct LocalDataService {
                 tasks: try live(StudyTask.self).map(TaskDTO.init),
                 taskCompletions: try live(TaskCompletion.self).map(TaskCompletionDTO.init),
                 friends: try live(Friend.self).map(FriendDTO.init),
-                rooms: try live(Room.self).map(RoomDTO.init)))
+                rooms: try live(Room.self).map(RoomDTO.init),
+                mockExams: try live(MockExam.self).map(MockExamDTO.init),
+                mockExamSections: try live(MockExamSection.self).map(MockExamSectionDTO.init)))
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(document)
@@ -41,7 +43,7 @@ public struct LocalDataService {
         "fokus-yedek-\(Identifiers.isoDate(now, calendar: calendar)).json"
     }
 
-    /// 13 varlığın TÜM kayıtlarını KALICI olarak siler (tombstone'lar dahil) ve kaydeder.
+    /// 15 varlığın TÜM kayıtlarını KALICI olarak siler (tombstone'lar dahil) ve kaydeder.
     /// Müfredat kataloğunu yeniden tohumlamak çağıranın işidir. Geri alınamaz; senkron açıksa silme
     /// iCloud'a da yansıyabilir.
     public func deleteAll() throws {
@@ -58,6 +60,8 @@ public struct LocalDataService {
         try context.delete(model: TaskCompletion.self)
         try context.delete(model: Friend.self)
         try context.delete(model: Room.self)
+        try context.delete(model: MockExam.self)
+        try context.delete(model: MockExamSection.self)
         try context.save()
     }
 

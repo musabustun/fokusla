@@ -135,3 +135,52 @@ public struct TestResultSnapshot: Sendable, Hashable, Identifiable {
         self.deletedAt = deletedAt
     }
 }
+
+/// `MockExam`'ın (tam deneme oturumu) hesaplar için gereken alanları (Analiz modülü).
+public struct MockExamSnapshot: Sendable, Hashable, Identifiable {
+    public var id: UUID
+    public var exam: ExamType
+    /// Denemeye girerken öğrencinin alanı (AYT'de hangi testlerin çözüldüğünü belirler).
+    public var field: YksField?
+    public var takenAt: Date
+    public var deletedAt: Date?
+
+    public init(
+        id: UUID = UUID(), exam: ExamType, field: YksField? = nil, takenAt: Date, deletedAt: Date? = nil
+    ) {
+        self.id = id
+        self.exam = exam
+        self.field = field
+        self.takenAt = takenAt
+        self.deletedAt = deletedAt
+    }
+}
+
+/// `MockExamSection`'ın hesaplar için gereken alanları: bir denemenin bir testindeki D/Y/B.
+/// `subjectId == nil` → testin toplam satırı; dolu → testin bir dersinin kırılımı (ör. Temel Mat → Geometri).
+public struct MockExamSectionSnapshot: Sendable, Hashable, Identifiable {
+    public var id: UUID
+    public var examId: UUID?
+    public var testKey: String
+    public var subjectId: UUID?
+    public var correct: Int
+    public var wrong: Int
+    public var blank: Int
+    public var updatedAt: Date
+    public var deletedAt: Date?
+
+    public init(
+        id: UUID = UUID(), examId: UUID?, testKey: String, subjectId: UUID? = nil, correct: Int,
+        wrong: Int, blank: Int, updatedAt: Date = Date(timeIntervalSince1970: 0), deletedAt: Date? = nil
+    ) {
+        self.id = id
+        self.examId = examId
+        self.testKey = testKey
+        self.subjectId = subjectId
+        self.correct = correct
+        self.wrong = wrong
+        self.blank = blank
+        self.updatedAt = updatedAt
+        self.deletedAt = deletedAt
+    }
+}

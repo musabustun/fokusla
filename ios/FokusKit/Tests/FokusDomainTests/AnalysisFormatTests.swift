@@ -71,8 +71,26 @@ private let labelCases: [TextCase] = [
         actual: AnalysisFormat.formatAnswerCounts(correct: 1240, wrong: 0, blank: 0), expected: "1.240D 0Y 0B"),
 ]
 
+private let netChangeCases: [NumberCase] = [
+    NumberCase(input: 3.25, expected: "+3,25"),
+    NumberCase(input: -1.5, expected: "\u{2212}1,50"),
+    NumberCase(input: 0, expected: "0,00"),
+    NumberCase(input: -0.0, expected: "0,00"),
+    NumberCase(input: 0.004, expected: "0,00"),
+    NumberCase(input: -0.004, expected: "0,00"),
+    NumberCase(input: 1240.5, expected: "+1.240,50"),
+    NumberCase(input: -0.25, expected: "\u{2212}0,25"),
+    NumberCase(input: -0.001, expected: "0,00"),
+    NumberCase(input: 12.345, expected: "+12,35"),
+]
+
 @Suite("sayı biçimleri")
 struct AnalysisNumberFormatTests {
+    @Test("formatNetChange", arguments: netChangeCases)
+    fileprivate func formatNetChange(_ c: NumberCase) {
+        #expect(AnalysisFormat.formatNetChange(c.input) == c.expected)
+    }
+
     @Test("formatNet", arguments: netCases)
     fileprivate func formatNet(_ c: NumberCase) {
         #expect(AnalysisFormat.formatNet(c.input) == c.expected)

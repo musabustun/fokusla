@@ -22,6 +22,8 @@ public enum FokusSchemaV1: VersionedSchema {
             Friend.self,
             Room.self,
             BookSection.self,
+            MockExam.self,
+            MockExamSection.self,
         ]
     }
 }

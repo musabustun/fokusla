@@ -7,6 +7,7 @@ import SwiftUI
 struct AnalysisSheetContent: View {
     let sheet: AnalysisSheet
     let data: AnalysisData
+    let mockData: MockExamData
     let onSubjectSaved: (Subject) -> Void
     let onClose: () -> Void
 
@@ -26,6 +27,8 @@ struct AnalysisSheetContent: View {
                 subjectId: subjectId, editing: editing,
                 existingCount: (data.topicsBySubject[subjectId] ?? []).filter { !$0.isCatalogEntry }.count,
                 onClose: onClose)
+        case .mockExam(let editing):
+            MockExamSheet(field: data.field, mockData: mockData, editing: editing, onClose: onClose)
         }
     }
 }
@@ -36,6 +39,7 @@ enum AnalysisSheetText {
     static let deleteConfirmTitle = "Silmek istediğine emin misin?"
     static let subjectDeleteMessage =
         "Bu ders, konuları ve test sonuçları silinecek. Silmek istediğine emin misin?"
+    static let mockExamDeleteMessage = "Deneme ve tüm test sonuçları silinecek. Silmek istediğine emin misin?"
     static let topicDeleteMessage =
         "Konu silinecek; test sonuçları derste \"Konu seçilmedi\" olarak kalır. Silmek istediğine emin misin?"
 }

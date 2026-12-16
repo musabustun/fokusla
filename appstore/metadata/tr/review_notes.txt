@@ -1,7 +1,7 @@
 [English]
 Thanks for reviewing Fokus, a study tracker for Turkish students preparing for the national university entrance exam (YKS). The UI is Turkish.
 
-Resubmission: the screenshots/search-result images and promotional text that mentioned price were replaced, and the Support URL is now a real support page with an email contact.
+New in 1.1: mock exam ("deneme") analysis. Analysis tab > "Denemeler" > "Deneme ekle": pick TYT/AYT/YDT, enter correct ("Doğru") and wrong ("Yanlış") per test; blanks and net are computed. After two or more exams the screen shows a net trend chart, per-test trends, net lost to wrong/blank answers and short tips. All data stays on the device (or the user's private CloudKit database if sync is on).
 
 NO ACCOUNT NEEDED. On first launch: tap "Başla" (Get started) -> choose any exam field (e.g. SAY), "Devam" -> keep the default theme, "Devam" -> "Şimdilik atla" (Skip for now). The app is then fully usable; only Social needs sign-in.
 

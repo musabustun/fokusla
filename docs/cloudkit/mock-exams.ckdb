@@ -1,0 +1,66 @@
+DEFINE SCHEMA
+
+// 1.1 deneme analizi: SwiftData MockExam / MockExamSection modellerinin CloudKit kayıt tipleri
+// (ios/FokusKit/Sources/FokusData/Models/MockExam.swift). Mevcut tiplere EKLENİR, hiçbirini değiştirmez.
+// Bu dosyayı tek başına içe aktarma: önce Development şemasını dışa aktar, bu iki tipi o dosyanın
+// sonuna ekle, birleşik dosyayı Development'a içe aktar, sonra "Deploy Schema Changes" ile Production'a gönder.
+// Eşleme (1.0.1 kitap şemasıyla aynı desen): UUID → STRING, String → STRING + _ckAsset ASSET,
+// Int → INT64, Date → TIMESTAMP; ayrıca CD_entityName ve CD_moveReceipt. İndeks gerekmez.
+
+    RECORD TYPE CD_MockExam (
+        "___createTime"           TIMESTAMP,
+        "___createdBy"            REFERENCE,
+        "___etag"                 STRING,
+        "___modTime"              TIMESTAMP,
+        "___modifiedBy"           REFERENCE,
+        "___recordID"             REFERENCE,
+        CD_createdAt              TIMESTAMP,
+        CD_deletedAt              TIMESTAMP,
+        CD_entityName             STRING,
+        CD_examRaw                STRING,
+        CD_examRaw_ckAsset        ASSET,
+        CD_fieldRaw               STRING,
+        CD_fieldRaw_ckAsset       ASSET,
+        CD_id                     STRING,
+        CD_moveReceipt            BYTES,
+        CD_moveReceipt_ckAsset    ASSET,
+        CD_nationalRank           INT64,
+        CD_note                   STRING,
+        CD_note_ckAsset           ASSET,
+        CD_provinceRank           INT64,
+        CD_publisherName          STRING,
+        CD_publisherName_ckAsset  ASSET,
+        CD_takenAt                TIMESTAMP,
+        CD_title                  STRING,
+        CD_title_ckAsset          ASSET,
+        CD_updatedAt              TIMESTAMP,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );
+
+    RECORD TYPE CD_MockExamSection (
+        "___createTime"           TIMESTAMP,
+        "___createdBy"            REFERENCE,
+        "___etag"                 STRING,
+        "___modTime"              TIMESTAMP,
+        "___modifiedBy"           REFERENCE,
+        "___recordID"             REFERENCE,
+        CD_blank                  INT64,
+        CD_correct                INT64,
+        CD_createdAt              TIMESTAMP,
+        CD_deletedAt              TIMESTAMP,
+        CD_entityName             STRING,
+        CD_examId                 STRING,
+        CD_id                     STRING,
+        CD_moveReceipt            BYTES,
+        CD_moveReceipt_ckAsset    ASSET,
+        CD_subjectId              STRING,
+        CD_testKey                STRING,
+        CD_testKey_ckAsset        ASSET,
+        CD_updatedAt              TIMESTAMP,
+        CD_wrong                  INT64,
+        GRANT WRITE TO "_creator",
+        GRANT CREATE TO "_icloud",
+        GRANT READ TO "_world"
+    );

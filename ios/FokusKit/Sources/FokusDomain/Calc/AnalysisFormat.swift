@@ -30,6 +30,14 @@ public enum AnalysisFormat {
         "\(formatCount(count)) soru"
     }
 
+    /// İşaretli net farkı: `+3,25` · `−1,50` (Unicode eksi) · `0,00`. İki ondalığa yuvarlanınca 0 olan fark işaretsizdir.
+    public static func formatNetChange(_ change: Double) -> String {
+        let rounded = (change * 100).rounded() / 100
+        let magnitude = formatNet(abs(rounded))
+        if rounded == 0 { return magnitude }
+        return (rounded > 0 ? "+" : "\u{2212}") + magnitude
+    }
+
     /// Net değeri birimiyle, ör. `12,75 net`.
     public static func formatNetValue(_ net: Double) -> String {
         "\(formatNet(net)) net"

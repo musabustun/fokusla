@@ -60,6 +60,64 @@ struct DataExportDocument: Encodable {
         var taskCompletions: [TaskCompletionDTO]
         var friends: [FriendDTO]
         var rooms: [RoomDTO]
+        var mockExams: [MockExamDTO]
+        var mockExamSections: [MockExamSectionDTO]
+    }
+}
+
+struct MockExamDTO: Encodable {
+    var id: String
+    var createdAt: String
+    var updatedAt: String
+    @ExplicitNull var deletedAt: String?
+    var exam: String
+    @ExplicitNull var field: String?
+    @ExplicitNull var title: String?
+    @ExplicitNull var publisherName: String?
+    var takenAt: String
+    @ExplicitNull var nationalRank: Int?
+    @ExplicitNull var provinceRank: Int?
+    @ExplicitNull var note: String?
+
+    init(_ m: MockExam) {
+        id = ExportFormat.id(m.id)
+        createdAt = ExportFormat.dateTime(m.createdAt)
+        updatedAt = ExportFormat.dateTime(m.updatedAt)
+        deletedAt = nil
+        exam = m.examRaw
+        field = m.fieldRaw
+        title = m.title
+        publisherName = m.publisherName
+        takenAt = ExportFormat.dateTime(m.takenAt)
+        nationalRank = m.nationalRank
+        provinceRank = m.provinceRank
+        note = m.note
+    }
+}
+
+struct MockExamSectionDTO: Encodable {
+    var id: String
+    var createdAt: String
+    var updatedAt: String
+    @ExplicitNull var deletedAt: String?
+    @ExplicitNull var examId: String?
+    var testKey: String
+    @ExplicitNull var subjectId: String?
+    var correct: Int
+    var wrong: Int
+    var blank: Int
+
+    init(_ m: MockExamSection) {
+        id = ExportFormat.id(m.id)
+        createdAt = ExportFormat.dateTime(m.createdAt)
+        updatedAt = ExportFormat.dateTime(m.updatedAt)
+        deletedAt = nil
+        examId = ExportFormat.id(m.examId)
+        testKey = m.testKey
+        subjectId = ExportFormat.id(m.subjectId)
+        correct = m.correct
+        wrong = m.wrong
+        blank = m.blank
     }
 }
 

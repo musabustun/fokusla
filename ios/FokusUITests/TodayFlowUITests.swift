@@ -2,66 +2,18 @@ import XCTest
 
 /// Bugün modülü duman testi: boş durum, görev tamamlama, "Odak başlat" ile Odak'a geçiş.
 @MainActor
-final class TodayFlowUITests: XCTestCase {
-    private var app: XCUIApplication!
-
-    override func setUpWithError() throws {
-        continueAfterFailure = false
-    }
-
-    private func launch(seed: String? = nil) {
-        app = XCUIApplication()
-        app.launchArguments = ["-FokusUITestMode"] + (seed.map { ["-FokusUITestTodaySeed", $0] } ?? [])
-        app.launch()
-        skipOnboarding()
-    }
-
-    private func element(_ identifier: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-    }
-
-    private func skipOnboarding() {
-        XCTAssertTrue(element("onboarding.start").waitForExistence(timeout: 10))
-        element("onboarding.start").tap()
-        XCTAssertTrue(element("onboarding.field.SAY").waitForExistence(timeout: 5))
-        element("onboarding.field.SAY").tap()
-        element("onboarding.continue").tap()
-        XCTAssertTrue(element("palette.coffee").waitForExistence(timeout: 5))
-        element("onboarding.continue").tap()
-        XCTAssertTrue(element("onboarding.skip").waitForExistence(timeout: 5))
-        element("onboarding.skip").tap()
-        XCTAssertTrue(element("screen.today").waitForExistence(timeout: 10))
-    }
-
-    /// Öğe ekranda dokunulabilir olana dek yukarı kaydırır.
-    private func scrollIntoView(_ target: XCUIElement) {
-        var attempts = 0
-        while !target.isHittable && attempts < 8 {
-            app.swipeUp()
-            attempts += 1
-        }
-        XCTAssertTrue(target.isHittable, "\(target) ekrana getirilemedi")
+final class TodayFlowUITests: FokusUITestCase {
+    private func launchToday(seed: String? = nil) {
+        launch(extraArguments: seed.map { ["-FokusUITestTodaySeed", $0] } ?? [])
     }
 
     private func isDone(_ title: String) -> Bool {
         (element("today.task.\(title)").value as? String) == "Tamamlandı"
     }
 
-    private func shot(_ name: String) {
-        let screenshot = app.screenshot()
-        let attachment = XCTAttachment(screenshot: screenshot)
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-        if let directory = ProcessInfo.processInfo.environment["FOKUS_SHOTS_DIR"] {
-            let suffix = ProcessInfo.processInfo.environment["FOKUS_SHOTS_SUFFIX"] ?? ""
-            let url = URL(fileURLWithPath: directory).appendingPathComponent("\(name)\(suffix).png")
-            try? screenshot.pngRepresentation.write(to: url)
-        }
-    }
-
-    func testEmptyStateShowsMotivatingPrompts() {
-        launch()
+    /// Boş durum + "Odak başlat" aynı açılışta: ikisi de boş profille başlar.
+    func testEmptyStateShowsMotivatingPromptsAndStartFocusOpensFocusScreen() {
+        launchToday()
         XCTAssertTrue(element("today.focus.start").exists)
         XCTAssertTrue(element("today.focus.total").exists)
         XCTAssertTrue(element("today.focus.goalHint").exists)
@@ -69,51 +21,48 @@ final class TodayFlowUITests: XCTestCase {
         XCTAssertTrue(element("today.tests.empty").exists)
         XCTAssertTrue(element("today.books.empty").exists)
         XCTAssertFalse(element("today.focus.active").exists)
+
+        tap("today.focus.start")
+        waitFor("screen.focus")
     }
 
     func testCompleteAndUndoTask() {
-        launch(seed: "tasks")
-        let routine = element("today.task.Paragraf 20 soru")
-        XCTAssertTrue(routine.waitForExistence(timeout: 5))
+        launchToday(seed: "tasks")
+        let routine = waitFor("today.task.Paragraf 20 soru")
         scrollIntoView(routine)
+        XCTAssertTrue(routine.isHittable, "görev ekrana getirilemedi")
         XCTAssertFalse(isDone("Paragraf 20 soru"))
         XCTAssertEqual(element("today.tasks.progress").label, "1 görevin 0 tanesi tamamlandı")
 
         routine.tap()
-        XCTAssertTrue(isDone("Paragraf 20 soru"))
+        XCTAssertTrue(waitUntil { isDone("Paragraf 20 soru") })
         XCTAssertEqual(element("today.tasks.progress").label, "1 görevin 1 tanesi tamamlandı")
         XCTAssertTrue(element("today.tasks.allDone").exists)
 
         routine.tap()
-        XCTAssertFalse(isDone("Paragraf 20 soru"))
+        XCTAssertTrue(waitUntil { !isDone("Paragraf 20 soru") })
         XCTAssertFalse(element("today.tasks.allDone").exists)
-    }
-
-    func testStartFocusOpensFocusScreen() {
-        launch()
-        element("today.focus.start").tap()
-        XCTAssertTrue(element("screen.focus").waitForExistence(timeout: 5))
     }
 
     /// Görsel inceleme: yalnızca `FOKUS_SHOTS_DIR` verildiğinde çalışır.
     func testReviewScreenshots() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["FOKUS_SHOTS_DIR"] != nil)
-        launch(seed: "full")
-        XCTAssertTrue(element("today.tasks").waitForExistence(timeout: 5))
-        shot("today-full-1")
+        launchToday(seed: "full")
+        waitFor("today.tasks")
+        attachScreenshot("today-full-1", export: true)
         app.swipeUp()
-        shot("today-full-2")
+        attachScreenshot("today-full-2", export: true)
         app.swipeUp()
-        shot("today-full-3")
+        attachScreenshot("today-full-3", export: true)
     }
 
     func testReviewEmptyScreenshots() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["FOKUS_SHOTS_DIR"] != nil)
-        launch()
-        shot("today-empty-1")
+        launchToday()
+        attachScreenshot("today-empty-1", export: true)
         app.swipeUp()
-        shot("today-empty-2")
+        attachScreenshot("today-empty-2", export: true)
         app.swipeUp()
-        shot("today-empty-3")
+        attachScreenshot("today-empty-3", export: true)
     }
 }

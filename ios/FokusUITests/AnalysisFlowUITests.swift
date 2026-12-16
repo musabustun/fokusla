@@ -1,73 +1,10 @@
 import XCTest
 
-@MainActor
-final class AnalysisFlowUITests: XCTestCase {
-    private var app: XCUIApplication!
-
-    override func setUpWithError() throws {
-        continueAfterFailure = false
-    }
-
-    private func launch(seed: Bool = false, dark: Bool? = nil) {
-        app = XCUIApplication()
-        app.launchArguments = ["-FokusUITestMode"]
-        if seed { app.launchArguments += ["-FokusUITestAnalysisSeed", "1"] }
-        if let dark { app.launchArguments += ["-fokus.theme", dark ? "dark" : "light"] }
-        app.launch()
-    }
-
-    private func element(_ identifier: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-    }
-
-    private func first(prefix: String) -> XCUIElement {
-        app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH %@", prefix)).firstMatch
-    }
-
-    private func attachScreenshot(_ name: String) {
-        // Yatay/dikey ham raster için ekran görüntüsü kısa bir beklemeden sonra alınır.
-        Thread.sleep(forTimeInterval: 1.0)
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
-    private func finishOnboarding() {
-        XCTAssertTrue(element("onboarding.start").waitForExistence(timeout: 10))
-        element("onboarding.start").tap()
-        XCTAssertTrue(element("onboarding.field.SAY").waitForExistence(timeout: 5))
-        element("onboarding.field.SAY").tap()
-        element("onboarding.continue").tap()
-        XCTAssertTrue(element("palette.coffee").waitForExistence(timeout: 5))
-        element("onboarding.continue").tap()
-        XCTAssertTrue(element("onboarding.skip").waitForExistence(timeout: 5))
-        element("onboarding.skip").tap()
-        XCTAssertTrue(element("screen.today").waitForExistence(timeout: 10))
-    }
-
-    private func openAnalysis() {
-        let sidebar = element("sidebar")
-        if sidebar.waitForExistence(timeout: 3) {
-            sidebar.staticTexts["Analiz"].tap()
-        } else {
-            app.tabBars.buttons["Analiz"].tap()
-        }
-        XCTAssertTrue(element("screen.analysis").waitForExistence(timeout: 10))
+final class AnalysisFlowUITests: FokusUITestCase {
+    private func launchAnalysis(seed: Bool = false, theme: String? = nil) {
+        launch(theme: theme, extraArguments: seed ? ["-FokusUITestAnalysisSeed", "1"] : [])
+        open(tab: "Analiz", screen: "analysis")
         XCTAssertTrue(first(prefix: "analysis.subject.").waitForExistence(timeout: 10))
-    }
-
-    private func type(_ text: String, into identifier: String) {
-        let field = app.textFields[identifier]
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "\(identifier) yok")
-        // Dokunuş klavye odağını almayabilir (özellikle ardışık alanlarda): odak gelene dek en çok 4 deneme.
-        for _ in 0..<4 {
-            field.tap()
-            if field.value(forKey: "hasKeyboardFocus") as? Bool == true { break }
-            Thread.sleep(forTimeInterval: 0.6)
-        }
-        field.typeText(text)
     }
 
     private func hasText(_ fragment: String) -> XCUIElement {
@@ -79,18 +16,15 @@ final class AnalysisFlowUITests: XCTestCase {
 
     /// Konu sayfasından test ekle → konu analizinde net görünür (D 12, Y 4 → net 11,00).
     func testAddTestShowsNetInTopicAnalysis() {
-        launch()
-        finishOnboarding()
-        openAnalysis()
+        launchAnalysis()
 
         first(prefix: "analysis.subject.").tap()
         let topicRow = first(prefix: "analysis.topic.")
         XCTAssertTrue(topicRow.waitForExistence(timeout: 5))
         topicRow.tap()
 
-        XCTAssertTrue(element("analysis.addFirstTest").waitForExistence(timeout: 5))
-        element("analysis.addFirstTest").tap()
-        XCTAssertTrue(element("analysis.testSheet").waitForExistence(timeout: 5))
+        tap("analysis.addFirstTest")
+        waitFor("analysis.testSheet")
 
         type("20", into: "analysis.field.questionCount")
         type("12", into: "analysis.field.correct")
@@ -99,24 +33,22 @@ final class AnalysisFlowUITests: XCTestCase {
         XCTAssertTrue(hasText("Net: 11,00").waitForExistence(timeout: 5))
         app.buttons["analysis.save"].tap()
         // Tek dokunuş kaydetmeli ve sayfayı kapatmalı (klavye açıkken de).
-        XCTAssertTrue(element("analysis.testSheet").waitForNonExistence(timeout: 5), "Kaydet tek dokunuşla sayfayı kapatmalı")
+        XCTAssertTrue(
+            element("analysis.testSheet").waitForNonExistence(timeout: 5), "Kaydet tek dokunuşla sayfayı kapatmalı")
 
-        XCTAssertTrue(element("analysis.summary.net").waitForExistence(timeout: 5))
+        waitFor("analysis.summary.net")
         XCTAssertTrue(hasText("11,00").waitForExistence(timeout: 5), "Net 11,00 görünmeli")
         XCTAssertTrue(hasText("12D 4Y 4B").waitForExistence(timeout: 5), "Test satırı görünmeli")
         let rows = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'analysis.result.'"))
         XCTAssertEqual(rows.count, 1, "Tek kayıt oluşmalı (çift kaydetme yok)")
-        attachScreenshot("analysis-topic-after-add")
     }
 
     /// Geçersiz form kaydedilmez ve hata gösterir.
     func testInvalidFormShowsErrorAndDoesNotSave() {
-        launch()
-        finishOnboarding()
-        openAnalysis()
-        element("analysis.addFirstTest").tap()
-        XCTAssertTrue(element("analysis.testSheet").waitForExistence(timeout: 5))
+        launchAnalysis()
+        tap("analysis.addFirstTest")
+        waitFor("analysis.testSheet")
         app.buttons["analysis.save"].tap()
         XCTAssertTrue(hasText("Ders seçmelisin.").waitForExistence(timeout: 5))
         XCTAssertTrue(element("analysis.testSheet").exists)
@@ -124,69 +56,97 @@ final class AnalysisFlowUITests: XCTestCase {
 
     /// Kullanıcı dersi ekle → listede görünür.
     func testAddCustomSubject() {
-        launch()
-        finishOnboarding()
-        openAnalysis()
-        element("analysis.addSubject").tap()
-        XCTAssertTrue(element("analysis.subjectSheet").waitForExistence(timeout: 5))
+        launchAnalysis()
+        tap("analysis.addSubject")
+        waitFor("analysis.subjectSheet")
         type("Problemler", into: "analysis.field.name")
         app.buttons["analysis.save"].tap()
-        XCTAssertTrue(element("analysis.subjectSheet").waitForNonExistence(timeout: 5))
+        waitForAbsence("analysis.subjectSheet", timeout: 5)
         XCTAssertTrue(app.staticTexts["Problemler"].waitForExistence(timeout: 5))
+    }
+
+    /// Denemeler: ekle (47,00) → ayrıntı (Türkçe 28,00) → düzenle (48,00) → sil (liste boşalır).
+    func testMockExamAddEditDeleteFlow() {
+        launchAnalysis()
+
+        element("analysis.mode").buttons["Denemeler"].tap()
+        tap("analysis.addFirstMockExam")
+        waitFor("mockExam.sheet")
+
+        type("30", into: "mockExam.correct.tyt-turkce")
+        type("8", into: "mockExam.wrong.tyt-turkce")
+        reveal("mockExam.correct.tyt-temel-matematik", in: "mockExam.sheet")
+        type("20", into: "mockExam.correct.tyt-temel-matematik")
+        type("4", into: "mockExam.wrong.tyt-temel-matematik")
+        // Form tembeldir: alttaki toplam ekran dışında olabilir; son girilen testin canlı önizlemesine bak.
+        let mathPreview = waitFor("mockExam.preview.tyt-temel-matematik")
+        XCTAssertTrue(mathPreview.label.contains("Net 19,00"), "Matematik önizlemesi: \(mathPreview.label)")
+        tapUntilClosed("mockExam.save", closing: "mockExam.sheet")
+
+        let row = first(prefix: "analysis.mockExam.row.")
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("47,00"), "Listede net 47,00 olmalı: \(row.label)")
+        XCTAssertTrue(element("analysis.mockExam.stats.TYT").exists)
+        XCTAssertTrue(element("analysis.mockExam.tests.TYT").exists, "Testlere göre bölümü görünmeli")
+        XCTAssertTrue(element("analysis.mockExam.insights.TYT").exists, "Öne çıkanlar görünmeli")
+        row.tap()
+
+        waitFor("screen.analysis.mockExam")
+        let turkish = waitFor("mockExam.test.tyt-turkce")
+        XCTAssertTrue(turkish.label.contains("28,00"), "Türkçe neti 28,00 olmalı: \(turkish.label)")
+
+        tap("mockExam.edit")
+        waitFor("mockExam.sheet")
+        let wrong = app.textFields["mockExam.wrong.tyt-turkce"]
+        XCTAssertTrue(wrong.waitForExistence(timeout: 5))
+        // Çift dokunuş mevcut sayıyı seçer; yazılan değer onun yerine geçer.
+        wrong.doubleTap()
+        wrong.typeText("4")
+        let turkishPreview = waitFor("mockExam.preview.tyt-turkce")
+        XCTAssertTrue(
+            waitUntil { turkishPreview.label.contains("Net 29,00") }, "Türkçe önizlemesi: \(turkishPreview.label)")
+        tapUntilClosed("mockExam.save", closing: "mockExam.sheet")
+        XCTAssertTrue(element("mockExam.totalNet").label.contains("48,00"), "Toplam net 48,00 olmalı")
+
+        tap("mockExam.edit")
+        waitFor("mockExam.sheet")
+        reveal("mockExam.delete", in: "mockExam.sheet").tap()
+        let confirm = app.buttons["Sil"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "Silme onayı görünmeli")
+        confirm.tap()
+        waitForAbsence("mockExam.sheet", timeout: 5)
+        XCTAssertTrue(element("analysis.addFirstMockExam").waitForExistence(timeout: 5), "Silince liste boşalmalı")
+        XCTAssertFalse(first(prefix: "analysis.mockExam.row.").exists)
     }
 
     /// iPad yatayda ders listesi ve ayrıntı yan yana; ders seçimi ayrıntıyı açar. (iPhone'da atlanır.)
     func testIPadLandscapeShowsSplitView() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Yalnızca iPad")
-        launch(seed: true, dark: true)
-        finishOnboarding()
-        openAnalysis()
+        try XCTSkipUnless(isPad, "Yalnızca iPad")
+        launchAnalysis(seed: true, theme: "dark")
         XCUIDevice.shared.orientation = .landscapeLeft
         XCTAssertTrue(element("analysis.sidebar").waitForExistence(timeout: 10), "Yatayda ders listesi yan panelde olmalı")
         first(prefix: "analysis.subject.").tap()
-        XCTAssertTrue(element("analysis.subjectDetail").waitForExistence(timeout: 5))
+        waitFor("analysis.subjectDetail")
         XCTAssertTrue(element("analysis.sidebar").exists, "Ders seçilince liste yan yana kalmalı")
-        attachScreenshot("analysis-ipad-split-dark")
+        attachScreenshot("analysis-ipad-split-dark", fullScreen: true)
         XCUIDevice.shared.orientation = .portrait
     }
 
-    // MARK: - Ekran görüntüleri (örnek veriyle)
-
-    private func captureFlow(_ mode: String) {
-        attachScreenshot("analysis-overview-\(mode)")
-
-        app.swipeUp()
-        attachScreenshot("analysis-overview-scrolled-\(mode)")
-        app.swipeDown()
+    /// Örnek veriyle: gidişat ve en zayıf konular görünür; ders → konu → test formu açılır (ekran görüntüleriyle).
+    func testSeededOverviewAndNavigation() {
+        launchAnalysis(seed: true, theme: "light")
+        waitFor("analysis.trend")
+        XCTAssertTrue(first(prefix: "analysis.weak.").waitForExistence(timeout: 5), "En zayıf konu görünmeli")
+        attachScreenshot("analysis-overview", fullScreen: true)
 
         first(prefix: "analysis.subject.").tap()
-        XCTAssertTrue(element("analysis.subjectDetail").waitForExistence(timeout: 5))
-        attachScreenshot("analysis-subject-\(mode)")
-
+        waitFor("analysis.subjectDetail")
         let topicRow = first(prefix: "analysis.topic.")
         XCTAssertTrue(topicRow.waitForExistence(timeout: 5))
         topicRow.tap()
-        XCTAssertTrue(element("analysis.topicDetail").waitForExistence(timeout: 5))
-        attachScreenshot("analysis-topic-\(mode)")
-
-        element("analysis.addTest").tap()
-        XCTAssertTrue(element("analysis.testSheet").waitForExistence(timeout: 5))
-        attachScreenshot("analysis-sheet-\(mode)")
-    }
-
-    func testScreenshotsDark() {
-        launch(seed: true, dark: true)
-        finishOnboarding()
-        openAnalysis()
-        captureFlow("dark")
-    }
-
-    func testScreenshotsLightAndWeakestTopics() {
-        launch(seed: true, dark: false)
-        finishOnboarding()
-        openAnalysis()
-        XCTAssertTrue(element("analysis.trend").waitForExistence(timeout: 5))
-        XCTAssertTrue(first(prefix: "analysis.weak.").waitForExistence(timeout: 5), "En zayıf konu görünmeli")
-        captureFlow("light")
+        waitFor("analysis.topicDetail")
+        tap("analysis.addTest")
+        waitFor("analysis.testSheet")
+        attachScreenshot("analysis-sheet", fullScreen: true)
     }
 }

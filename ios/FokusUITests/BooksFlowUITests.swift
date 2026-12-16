@@ -3,111 +3,15 @@ import XCTest
 /// Kitaplar modülü duman testleri: kitap ekle → ilerleme gir → yüzde güncellenir; geçersiz girdi;
 /// arşivle / sil; ayrıca açık/koyu temada ekran görüntüleri (`-FokusUITestBooksSeed demo`).
 @MainActor
-final class BooksFlowUITests: XCTestCase {
-    private var app: XCUIApplication!
-
-    override func setUpWithError() throws {
-        continueAfterFailure = false
-    }
-
+final class BooksFlowUITests: FokusUITestCase {
     // MARK: Yardımcılar
 
-    private func launch(seed: Bool = false, theme: String? = nil) {
-        app = XCUIApplication()
-        var arguments = ["-FokusUITestMode"]
-        if seed { arguments += ["-FokusUITestBooksSeed", "demo"] }
-        if let theme { arguments += ["-fokus.theme", theme] }
-        app.launchArguments = arguments
-        app.launch()
-        skipOnboardingAndOpenBooks()
-    }
-
-    private func element(_ identifier: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    private func launchBooks(seed: Bool = false, theme: String? = "dark") {
+        launch(theme: theme, extraArguments: seed ? ["-FokusUITestBooksSeed", "demo"] : [])
+        open(tab: "Kitaplar", screen: "books", shortcut: "today.shortcut.books")
     }
 
     /// iPad (kenar çubuğu var) mı, iPhone mu?
-    private var isSidebarLayout: Bool { element("sidebar").exists }
-
-    private func skipOnboardingAndOpenBooks() {
-        XCTAssertTrue(element("onboarding.start").waitForExistence(timeout: 10))
-        element("onboarding.start").tap()
-        XCTAssertTrue(element("onboarding.field.SAY").waitForExistence(timeout: 5))
-        element("onboarding.field.SAY").tap()
-        element("onboarding.continue").tap()
-        XCTAssertTrue(element("palette.coffee").waitForExistence(timeout: 5))
-        element("onboarding.continue").tap()
-        XCTAssertTrue(element("onboarding.skip").waitForExistence(timeout: 5))
-        element("onboarding.skip").tap()
-        XCTAssertTrue(element("screen.today").waitForExistence(timeout: 10))
-
-        // iPhone: Bugün kısayolu; iPad: kenar çubuğu.
-        let sidebar = element("sidebar")
-        if sidebar.waitForExistence(timeout: 3) {
-            let row = sidebar.staticTexts["Kitaplar"].exists ? sidebar.staticTexts["Kitaplar"] : sidebar.buttons["Kitaplar"]
-            row.tap()
-        } else {
-            tap("today.shortcut.books")
-        }
-        XCTAssertTrue(element("screen.books").waitForExistence(timeout: 5))
-    }
-
-    private func tap(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
-        let target = element(identifier)
-        XCTAssertTrue(target.waitForExistence(timeout: 5), "\(identifier) yok", file: file, line: line)
-        target.tap()
-    }
-
-    private func type(_ text: String, into identifier: String, file: StaticString = #filePath, line: UInt = #line) {
-        let field = element(identifier)
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "\(identifier) yok", file: file, line: line)
-        field.tap()
-        field.typeText(text)
-    }
-
-    /// Kaydet'e dokunur; iPad'de klavye tuş önizlemesi ilk dokunuşu yutabildiği için sayfa kapanmadıysa
-    /// bir kez daha dener. `sheetIdentifier` kapanması beklenen sayfadır.
-    private func tapSave(_ identifier: String, closing sheetIdentifier: String, file: StaticString = #filePath, line: UInt = #line) {
-        for attempt in 1...3 {
-            tap(identifier, file: file, line: line)
-            let sheet = element(sheetIdentifier)
-            let gone = NSPredicate(format: "exists == false")
-            if XCTWaiter().wait(for: [expectation(for: gone, evaluatedWith: sheet)], timeout: 3) == .completed { return }
-            if attempt == 3 { XCTFail("\(sheetIdentifier) kapanmadı", file: file, line: line) }
-        }
-    }
-
-    private func attachScreenshot(_ name: String) {
-        // Sayfa/animasyon otursun (özellikle yatay ve sheet geçişleri).
-        Thread.sleep(forTimeInterval: 1.0)
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
-    private func waitForLabel(
-        _ identifier: String, equals expected: String, file: StaticString = #filePath, line: UInt = #line
-    ) {
-        let target = element(identifier)
-        XCTAssertTrue(target.waitForExistence(timeout: 5), "\(identifier) yok", file: file, line: line)
-        XCTAssertTrue(
-            label(of: target, becomes: expected, within: 5),
-            "\(identifier): beklenen '\(expected)', bulunan '\(target.label)'", file: file, line: line)
-    }
-
-    /// Etiketi yoklayarak bekler; süre dolduktan sonra da bir kez daha okur. `XCTNSPredicateExpectation`
-    /// yüklü simülatörde bir sorgu (erişilebilirlik anlık görüntüsü) süren beklemeden uzun sürünce, değer
-    /// çoktan doğruyken zaman aşımı veriyordu ("beklenen X, bulunan X"). Burada karar her zaman tamamlanmış
-    /// bir okumaya dayanır.
-    private func label(of target: XCUIElement, becomes expected: String, within timeout: TimeInterval) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
-        repeat {
-            if target.exists, target.label == expected { return true }
-            Thread.sleep(forTimeInterval: 0.2)
-        } while Date() < deadline
-        return target.exists && target.label == expected
-    }
 
     /// Başlığı içeren kitap satırı.
     private func row(titled title: String) -> XCUIElement {
@@ -118,26 +22,34 @@ final class BooksFlowUITests: XCTestCase {
     private func openDetail(ofRow row: XCUIElement) {
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
-        XCTAssertTrue(element("book.detail.percent").waitForExistence(timeout: 5))
+        waitFor("book.detail.percent")
     }
 
     /// iPhone'da itilmiş detaydan listeye döner (iPad'de gerekmez).
     private func backToListIfNeeded() {
-        guard !isSidebarLayout else { return }
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(element("books.tab").waitForExistence(timeout: 5))
+        // iPad dikeyde kenar çubuğu olsa da kitap detayı yığına itilir: karar liste görünürlüğüne göre verilir.
+        if element("books.tab").waitForExistence(timeout: 1) { return }
+        let back = app.navigationBars.buttons["BackButton"]
+        (back.exists ? back : app.navigationBars.buttons.element(boundBy: 0)).tap()
+        waitFor("books.tab")
+    }
+
+    /// Hata satırı formun sonunda; iPad'de liste tembel olduğundan görünene dek kaydırır.
+    private func revealFormError() {
+        let error = element("book.form.error")
+        for _ in 0..<4 where !error.exists { element("book.form").swipeUp() }
     }
 
     // MARK: Testler
 
     func testAddBookEnterProgressUpdatesPercent() {
-        launch(theme: "dark")
+        launchBooks()
 
         tap("books.addFirst")
         type("UI Test Kitabı", into: "book.form.title")
         type("100", into: "book.form.total")
-        attachScreenshot("form")
-        tapSave("book.form.save", closing: "book.form")
+        attachScreenshot("form", fullScreen: true)
+        tapUntilClosed("book.form.save", closing: "book.form")
 
         // iPad'de yeni kitap otomatik seçilir; iPhone'da listeden açılır.
         if !element("book.detail.percent").waitForExistence(timeout: 3) {
@@ -147,36 +59,41 @@ final class BooksFlowUITests: XCTestCase {
 
         tap("book.detail.addProgress")
         type("40", into: "book.progress.reached")
-        attachScreenshot("progress-sheet")
-        tapSave("book.progress.save", closing: "book.progress")
+        attachScreenshot("progress-sheet", fullScreen: true)
+        tapUntilClosed("book.progress.save", closing: "book.progress")
 
         waitForLabel("book.detail.percent", equals: "%40")
         waitForLabel("book.detail.position", equals: "Test 40")
 
         // Toplamı aşan ilerleme (150 / 100): yüzde %100'de sınırlanır, kitap tamamlandı olur.
         tap("book.detail.addProgress")
-        let reached = element("book.progress.reached")
-        XCTAssertTrue(reached.waitForExistence(timeout: 5))
+        let reached = waitFor("book.progress.reached")
         reached.tap()
         reached.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4) + "150")
-        tapSave("book.progress.save", closing: "book.progress")
+        tapUntilClosed("book.progress.save", closing: "book.progress")
         waitForLabel("book.detail.percent", equals: "%100")
     }
 
     func testInvalidInputShowsErrors() {
-        launch(theme: "dark")
+        launchBooks()
 
         tap("books.addFirst")
         tap("book.form.save")
+        revealFormError()
         waitForLabel("book.form.error", equals: "Kitap adı boş olamaz.")
+        // Hata satırına kaydırılmış formda alanlara geri dönmek iPad'de odak kaybettiriyor: formu yeniden aç.
+        tap("book.form.cancel")
+        tap("books.addFirst")
 
         type("Hatalı Toplam", into: "book.form.title")
         type("0", into: "book.form.total")
         // iPad'de klavye tuş önizlemesi ilk dokunuşu yutabilir: hata metni değişene dek en çok 3 deneme.
         let expected = "Toplam pozitif bir tam sayı olmalı."
-        for _ in 1...3 where !label(of: element("book.form.error"), becomes: expected, within: 0) {
+        let error = element("book.form.error")
+        for _ in 1...3 where !(error.exists && error.label == expected) {
             tap("book.form.save")
-            _ = label(of: element("book.form.error"), becomes: expected, within: 2)
+            revealFormError()
+            waitUntil(timeout: 2) { error.exists && error.label == expected }
         }
         waitForLabel("book.form.error", equals: expected)
 
@@ -185,7 +102,7 @@ final class BooksFlowUITests: XCTestCase {
     }
 
     func testArchiveMovesBookToFinished() {
-        launch(seed: true, theme: "dark")
+        launchBooks(seed: true)
         let title = "TYT Matematik Soru Bankası"
 
         openDetail(ofRow: row(titled: title))
@@ -193,13 +110,16 @@ final class BooksFlowUITests: XCTestCase {
         backToListIfNeeded()
 
         // Arşivlenen kitap "Devam eden"den çıkar, "Biten"de görünür.
-        XCTAssertFalse(row(titled: title).waitForExistence(timeout: 1))
-        element("books.tab").buttons["Biten"].tap()
+        XCTAssertTrue(row(titled: title).waitForNonExistence(timeout: 3))
+        // iPad'de segment, `books.tab` altında düğme olarak görünmeyebilir: başlığa göre ara.
+        let finishedTab = element("books.tab").buttons["Biten"].exists ? element("books.tab").buttons["Biten"] : app.buttons["Biten"].firstMatch
+        XCTAssertTrue(finishedTab.waitForExistence(timeout: 5), "Biten sekmesi yok")
+        finishedTab.tap()
         XCTAssertTrue(row(titled: title).waitForExistence(timeout: 5))
     }
 
     func testDeleteBookRemovesItFromList() {
-        launch(seed: true, theme: "dark")
+        launchBooks(seed: true)
         let title = "Kimya Soru Bankası"
 
         openDetail(ofRow: row(titled: title))
@@ -209,21 +129,21 @@ final class BooksFlowUITests: XCTestCase {
         confirm.tap()
 
         // iPhone'da silinen kitabın ekranı kendiliğinden kapanır (listeye döner); iPad'de panel boşalır.
-        XCTAssertTrue(element("books.tab").waitForExistence(timeout: 5), "silince liste görünmeli")
-        XCTAssertFalse(row(titled: title).waitForExistence(timeout: 2))
+        waitFor("books.tab")
+        XCTAssertTrue(row(titled: title).waitForNonExistence(timeout: 3))
     }
 
     func testScreenshotsDark() { captureScreenshots(theme: "dark") }
     func testScreenshotsLight() { captureScreenshots(theme: "light") }
 
     private func captureScreenshots(theme: String) {
-        launch(seed: true, theme: theme)
+        launchBooks(seed: true, theme: theme)
         XCTAssertTrue(app.buttons.matching(identifier: "book.row").firstMatch.waitForExistence(timeout: 5))
-        attachScreenshot("\(theme)-list")
+        attachScreenshot("\(theme)-list", fullScreen: true)
 
         openDetail(ofRow: row(titled: "TYT Matematik Soru Bankası"))
-        attachScreenshot("\(theme)-detail")
+        attachScreenshot("\(theme)-detail", fullScreen: true)
         app.swipeUp()
-        attachScreenshot("\(theme)-detail-scrolled")
+        attachScreenshot("\(theme)-detail-scrolled", fullScreen: true)
     }
 }

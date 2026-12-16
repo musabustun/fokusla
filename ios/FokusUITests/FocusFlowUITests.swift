@@ -1,82 +1,38 @@
 import XCTest
 
-/// Odak testlerinin ortak tabanı (başlatma, onboarding atlama, yardımcılar). Tam ekran testleri de kullanır.
+/// Odak testlerinin ortak tabanı (açılış + Odak sekmesi, tam ekran yardımcıları). Tam ekran testleri de kullanır.
 @MainActor
-class FocusUITestCase: XCTestCase {
-    var app: XCUIApplication!
+class FocusUITestCase: FokusUITestCase {
+    // MARK: Başlatma
 
-    override func setUpWithError() throws {
-        continueAfterFailure = false
-    }
-
-    // MARK: Yardımcılar
-
-    /// - Parameter immersivePage: tam ekranın açılacağı sayfa (`stopwatch|ring|night|summary|sound`).
-    /// - Parameter extraArguments: ek başlatma argümanları.
-    func launch(
+    /// Uygulamayı karşılamasız açar ve Odak sekmesine geçer.
+    /// - Parameters:
+    ///   - seed: `-FokusUITestFocusSeed` (`running|longbreak|resumed|history`).
+    ///   - immersivePage: tam ekranın açılacağı sayfa (`stopwatch|ring|night|summary|sound|clock|music`).
+    ///   - extraArguments: ek başlatma argümanları.
+    func launchFocus(
         seed: String? = nil, theme: String? = nil, immersivePage: String? = nil, extraArguments: [String] = []
     ) {
-        app = XCUIApplication()
-        var arguments = ["-FokusUITestMode"]
+        var arguments: [String] = []
         if let seed { arguments += ["-FokusUITestFocusSeed", seed] }
-        if let theme { arguments += ["-fokus.theme", theme] }
         if let immersivePage { arguments += ["-FokusUITestImmersivePage", immersivePage] }
-        app.launchArguments = arguments + extraArguments
-        app.launch()
-        skipOnboardingAndOpenFocus()
+        launch(theme: theme, extraArguments: arguments + extraArguments)
+        openFocus()
     }
 
-    func element(_ identifier: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-    }
-
-    func skipOnboardingAndOpenFocus() {
-        XCTAssertTrue(element("onboarding.start").waitForExistence(timeout: 10))
-        element("onboarding.start").tap()
-        XCTAssertTrue(element("onboarding.field.SAY").waitForExistence(timeout: 5))
-        element("onboarding.field.SAY").tap()
-        element("onboarding.continue").tap()
-        XCTAssertTrue(element("palette.coffee").waitForExistence(timeout: 5))
-        element("onboarding.continue").tap()
-        XCTAssertTrue(element("onboarding.skip").waitForExistence(timeout: 5))
-        element("onboarding.skip").tap()
-        XCTAssertTrue(element("screen.today").waitForExistence(timeout: 10))
-
-        let sidebar = element("sidebar")
-        if sidebar.waitForExistence(timeout: 3) {
-            let row = sidebar.staticTexts["Odak"].exists ? sidebar.staticTexts["Odak"] : sidebar.buttons["Odak"]
-            row.tap()
-        } else {
-            app.tabBars.buttons["Odak"].tap()
-        }
-        // Açık oturumlu tohumda (running/longbreak) tam ekran kapağı hemen açılır; ikisinden biri yeter.
-        let deadline = Date().addingTimeInterval(10)
-        while Date() < deadline, !element("screen.focus").exists, !element("immersive.root").exists {
-            Thread.sleep(forTimeInterval: 0.2)
-        }
-        XCTAssertTrue(element("screen.focus").exists || element("immersive.root").exists, "Odak ekranı açılmadı")
-    }
-
-    func attachScreenshot(_ name: String) {
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
-    }
-
-    func tap(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
-        let button = element(identifier)
-        XCTAssertTrue(button.waitForExistence(timeout: 5), "\(identifier) yok", file: file, line: line)
-        button.tap()
-    }
-
-    func waitFor(_ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
-        XCTAssertTrue(element(identifier).waitForExistence(timeout: 5), "\(identifier) yok", file: file, line: line)
+    /// Odak sekmesine geçer. Açık oturumlu tohumda (running/longbreak) tam ekran kapağı hemen açılır; ikisinden biri yeter.
+    func openFocus() {
+        selectTab("Odak")
+        let opened = waitUntil(timeout: 10) { element("screen.focus").exists || element("immersive.root").exists }
+        XCTAssertTrue(opened, "Odak ekranı açılmadı")
     }
 
     var phase: String { element("focus.phase").label }
 
     // MARK: Tam ekran yardımcıları
+
+    var pageIndicator: XCUIElement { element("immersive.pageIndicator") }
+    var indicatorValue: String { pageIndicator.exists ? (pageIndicator.value as? String ?? "") : "" }
 
     /// Tam ekranda kontrolleri gösterir (dokununca belirir; UI testinde kendiliğinden kaybolmaz).
     func revealImmersiveControls(expecting identifier: String = "immersive.minimize") {
@@ -101,17 +57,16 @@ class FocusUITestCase: XCTestCase {
         let root = element("immersive.root")
         let window = app.windows.firstMatch
         var previous: CGRect?
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            if root.exists {
-                let frame = root.frame
-                let covers = abs(frame.minY - window.frame.minY) < 1 && abs(frame.height - window.frame.height) < 1
-                if covers, frame == previous { return }
-                previous = frame
-            }
-            Thread.sleep(forTimeInterval: 0.25)
+        let settled = waitUntil(timeout: timeout, interval: 0.1) {
+            guard root.exists else { return false }
+            let frame = root.frame
+            let covers = abs(frame.minY - window.frame.minY) < 1 && abs(frame.height - window.frame.height) < 1
+            defer { previous = frame }
+            return covers && frame == previous
         }
-        XCTFail("Tam ekran sunumu oturmadı (kök: \(root.frame), pencere: \(window.frame))", file: file, line: line)
+        if !settled {
+            XCTFail("Tam ekran sunumu oturmadı (kök: \(root.frame), pencere: \(window.frame))", file: file, line: line)
+        }
     }
 
     /// Küçült → normal Odak ekranı.
@@ -121,10 +76,35 @@ class FocusUITestCase: XCTestCase {
         XCTAssertTrue(waitForDisappearance(of: element("immersive.root")), "Tam ekran kapanmadı")
     }
 
-    func waitForDisappearance(of element: XCUIElement, timeout: TimeInterval = 8) -> Bool {
-        let gone = NSPredicate(format: "exists == false")
-        let result = XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: gone, object: element)], timeout: timeout)
-        return result == .completed
+    /// Yatay/dikey döndürür ve pencere ölçüleri yön ile eşleşip tam ekran yerleşimi oturana dek bekler.
+    func rotate(to orientation: UIDeviceOrientation, file: StaticString = #filePath, line: UInt = #line) {
+        XCUIDevice.shared.orientation = orientation
+        let wantsLandscape = orientation.isLandscape
+        let window = app.windows.firstMatch
+        let rotated = waitUntil(timeout: 8) {
+            let frame = window.frame
+            return wantsLandscape ? frame.width > frame.height : frame.height > frame.width
+        }
+        XCTAssertTrue(rotated, "Pencere \(orientation.rawValue) yönüne dönmedi", file: file, line: line)
+        waitForStableFrame(of: element("immersive.root"))
+    }
+
+    /// Sayfayı yatay kaydırır (`left`: sonraki sayfa). Sayfa göstergesi değişene dek bekler; uçta sayfa değişmezse
+    /// süre dolar ve çağıran kendi doğrulamasını yapar.
+    func swipePage(left: Bool) {
+        // Sunum geçişi sürerken kaydırma yok sayılır (açılıştan hemen sonraki ilk kaydırma kayboluyordu).
+        waitForImmersivePresented()
+        // Orta yükseklikten kaydır: kenar hareketlerine (geri/ana ekran) takılmaz.
+        let root = element("immersive.root")
+        let start = root.coordinate(withNormalizedOffset: CGVector(dx: left ? 0.85 : 0.15, dy: 0.4))
+        let end = root.coordinate(withNormalizedOffset: CGVector(dx: left ? 0.15 : 0.85, dy: 0.4))
+        let before = indicatorValue
+        start.press(forDuration: 0.05, thenDragTo: end)
+        waitUntil(timeout: 4) { indicatorValue != before }
+    }
+
+    func waitForIndicator(suffix: String, timeout: TimeInterval = 20) -> Bool {
+        waitUntil(timeout: timeout) { pageIndicator.exists && indicatorValue.hasSuffix(suffix) }
     }
 }
 
@@ -134,10 +114,8 @@ class FocusUITestCase: XCTestCase {
 @MainActor
 final class FocusFlowUITests: FocusUITestCase {
 
-    // MARK: Testler
-
     func testStartPauseResumeFinish() {
-        launch()
+        launchFocus()
         XCTAssertEqual(phase.lowercased(), "hazır")
         XCTAssertEqual(element("focus.clock").value as? String, "00:00")
         XCTAssertTrue(app.staticTexts["Henüz tamamlanmış oturum yok"].exists)
@@ -150,10 +128,8 @@ final class FocusFlowUITests: FocusUITestCase {
         XCTAssertFalse(element("focus.start").exists)
         waitFor("focus.immersive.open")
         XCTAssertEqual(phase.lowercased(), "odak")
-        // Kronometre akar: iki saniye sonra 00:00 olmamalı.
-        let ticked = NSPredicate(format: "value != %@", "00:00")
-        expectation(for: ticked, evaluatedWith: element("focus.clock"))
-        waitForExpectations(timeout: 6)
+        // Kronometre gerçek zamanda akar (saniyede bir): 00:00'dan çıkmasını beklemek zorunlu, koşul sağlanınca devam.
+        XCTAssertTrue(waitUntil(timeout: 6) { element("focus.clock").value as? String != "00:00" }, "Kronometre ilerlemedi")
         attachScreenshot("focus-running")
 
         tap("focus.pause")
@@ -177,7 +153,7 @@ final class FocusFlowUITests: FocusUITestCase {
     }
 
     func testLongBreakAlertOffersResumeAndFinish() {
-        launch(seed: "longbreak")
+        launchFocus(seed: "longbreak")
         // Açık oturumlu açılış tam ekran açar (uzun mola uyarısı orada da görünür); normal ekrana küçült.
         waitFor("immersive.root")
         waitFor("immersive.longBreak")
@@ -193,26 +169,21 @@ final class FocusFlowUITests: FocusUITestCase {
         XCTAssertEqual(phase.lowercased(), "odak")
     }
 
-    func testHistoryAndStatsAreShown() {
-        launch(seed: "history")
-        waitFor("focus.averageFocus")
-        waitFor("focus.averageBreak")
-        waitFor("focus.weekChart")
-        XCTAssertTrue(element("focus.history.row").waitForExistence(timeout: 5))
-        XCTAssertNotEqual(element("focus.averageFocus").value as? String, "0 sn")
-        XCTAssertEqual(element("focus.averageBreak").value as? String, "8 dk")
-        attachScreenshot("focus-idle-with-history")
-    }
-
-    /// Görsel kontrol: koyu ve açık temada boşta/odakta ekran görüntüleri.
-    func testScreenshotsLightAndDark() {
+    /// Geçmiş/istatistik (koyu tema, geçmiş tohumu) + aynı açılışta başlat → tam ekran → küçült görünümü;
+    /// ardından açık temada aynı ekranlar.
+    func testHistoryStatsAndThemeScreenshots() {
         for theme in ["dark", "light"] {
-            launch(seed: "history", theme: theme)
-            waitFor("focus.start")
+            launchFocus(seed: "history", theme: theme)
+            waitFor("focus.averageFocus")
+            waitFor("focus.averageBreak")
+            waitFor("focus.weekChart")
+            waitFor("focus.history.row")
+            XCTAssertNotEqual(element("focus.averageFocus").value as? String, "0 sn")
+            XCTAssertEqual(element("focus.averageBreak").value as? String, "8 dk")
             attachScreenshot("focus-idle-\(theme)")
             tap("focus.start")
             waitFor("immersive.root")
-            Thread.sleep(forTimeInterval: 1.5)
+            waitForImmersivePresented()
             attachScreenshot("focus-immersive-\(theme)")
             minimizeImmersive()
             waitFor("focus.pause")
@@ -223,23 +194,22 @@ final class FocusFlowUITests: FocusUITestCase {
 
     /// iPad: yatayda kronometre ile istatistik yan yana, dikeyde (dar detay sütunu) alt alta.
     func testIPadLayoutAdaptsToOrientation() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Yalnızca iPad")
+        try XCTSkipUnless(isPad, "Yalnızca iPad")
         defer { XCUIDevice.shared.orientation = .portrait }
-        launch(seed: "history", theme: "dark")
+        launchFocus(seed: "history", theme: "dark")
         waitFor("focus.start")
         XCUIDevice.shared.orientation = .landscapeLeft
         waitFor("focus.averageFocus")
-        XCTAssertGreaterThan(element("focus.averageFocus").frame.minX, element("focus.clock").frame.maxX)
+        XCTAssertTrue(waitUntil {
+            element("focus.averageFocus").frame.minX > element("focus.clock").frame.maxX
+        }, "Yatayda istatistik kronometrenin yanında olmalı")
         attachScreenshot("focus-ipad-landscape")
 
         XCUIDevice.shared.orientation = .portrait
-        Thread.sleep(forTimeInterval: 2)
         waitFor("focus.start")
-        let stacked = NSPredicate { _, _ in
-            self.element("focus.averageFocus").frame.minY > self.element("focus.start").frame.maxY
-        }
-        expectation(for: stacked, evaluatedWith: nil)
-        waitForExpectations(timeout: 5)
+        XCTAssertTrue(waitUntil(timeout: 5) {
+            element("focus.averageFocus").frame.minY > element("focus.start").frame.maxY
+        }, "Dikeyde istatistik kronometrenin altında olmalı")
         attachScreenshot("focus-ipad-portrait")
     }
 }
